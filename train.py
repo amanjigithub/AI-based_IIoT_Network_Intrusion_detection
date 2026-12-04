@@ -4,7 +4,7 @@ import argparse, json, os
 import numpy as np, pandas as pd, joblib
 from lightgbm import LGBMClassifier
 from sklearn.ensemble import IsolationForest
-from sklearn.metrics import classification_report, f1_score
+from sklearn.metrics import classification_report, confusion_matrix, f1_score
 from sklearn.model_selection import train_test_split
 from nids_core import load_csv, Prep, HybridNIDS, NORMAL
 
@@ -19,6 +19,7 @@ a = ap.parse_args()
 df = load_csv(a.data)
 if a.max_rows and len(df) > a.max_rows:
     df = df.sample(a.max_rows, random_state=42).reset_index(drop=True)
+all_classes = sorted(df.Attack_type.unique())
 print(f"Rows after de-duplication: {len(df):,}\n{df.Attack_type.value_counts().to_string()}\n")
 
 if a.holdout_attack:
@@ -66,6 +67,8 @@ metrics["detection_rate_per_attack_type"] = per_type.to_dict()
 known = te.Attack_type.isin(classes)
 metrics["multiclass_macro_f1_on_known_types"] = round(float(f1_score(
     te.Attack_type[known], pred[known.values], average="macro")), 4)
+cm = confusion_matrix(te.Attack_type, pred, labels=all_classes)
+metrics["multiclass_confusion_matrix"] = {"labels": all_classes, "matrix": cm.tolist()}
 if a.holdout_attack:
     metrics["zero_day_detection_rate"] = float(per_type[a.holdout_attack])
     metrics["zero_day_attack"] = a.holdout_attack
@@ -74,5 +77,9 @@ print(json.dumps(metrics, indent=2))
 print("\nPer-class report (known types):\n", classification_report(te.Attack_type[known], pred[known.values], digits=4, zero_division=0))
 os.makedirs(a.out, exist_ok=True)
 joblib.dump(model, os.path.join(a.out, "nids_model.joblib"))
+cm_df = pd.DataFrame(cm, index=all_classes, columns=all_classes)
+cm_df.index.name = "actual"
+cm_df.columns.name = "predicted"
+cm_df.to_csv(os.path.join(a.out, "confusion_matrix.csv"))
 json.dump(metrics, open(os.path.join(a.out, "metrics.json"), "w"), indent=2)
 print(f"Saved model + metrics to {a.out}/")

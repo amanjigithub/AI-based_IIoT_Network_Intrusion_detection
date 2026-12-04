@@ -7,11 +7,14 @@ A hybrid detector for industrial IoT traffic, trained on the **Edge-IIoTset** da
 - **Explainable alerts:** top 3 features that pushed the decision are returned with every alert
 - **Passive by design:** it only scores copies of traffic and never blocks anything
 
+For the design rationale, full setup instructions, API usage, evaluation interpretation, and industrial deployment guidance, see [documetion/PROJECT_GUIDE.md](./documetion/PROJECT_GUIDE.md).
+For dataset dimensions, attack classes, model choices, and evaluation metric definitions, see [documetion/MODEL_AND_DATASET_EXPLANATION.md](./documetion/MODEL_AND_DATASET_EXPLANATION.md).
+
 ## Files
 | File | Purpose |
 |---|---|
 | `nids_core.py` | preprocessing + hybrid model |
-| `train.py` | trains, evaluates, saves `models/nids_model.joblib` and `metrics.json` |
+| `train.py` | trains, evaluates, saves `models/nids_model.joblib`, `metrics.json`, and `confusion_matrix.csv` |
 | `predict.py` | scores a CSV, writes `alerts.csv`; `--print-tshark` prints the pcap feature-extraction command |
 | `serve.py` | REST API (`/health`, `/detect`) |
 | `Dockerfile` | container for edge or server deployment |
@@ -36,7 +39,7 @@ The code never downloads anything. It needs the columns `Attack_type` (and the f
 python train.py --data data/ML-EdgeIIoT-dataset.csv
 ```
 If your computer is slow or short on RAM, add `--max-rows 300000`.
-Outputs: a printed report, `models/metrics.json` and `models/nids_model.joblib`.
+Outputs: a printed report, `models/metrics.json`, `models/confusion_matrix.csv` and `models/nids_model.joblib`.
 Read `metrics.json`: compare `classifier_only`, `anomaly_only` and `hybrid_fused`
 (precision, recall, false_positive_rate, f1) and `detection_rate_per_attack_type`.
 
